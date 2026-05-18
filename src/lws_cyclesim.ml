@@ -8,6 +8,7 @@ type 'context t =
   ; triggers_and_periods : (Lws_core.Trigger.t * int) iarray
   ; context : 'context
   ; shared_config : Lws.Config.t
+  ; assertions : Assertions.t
   }
   constraint 'context = ('i, 'o) Lws_context.t
 [@@deriving fields ~getters]
@@ -36,8 +37,27 @@ let schedule_task ?trigger ~(here : [%call_pos]) t thunk =
 
 let active_simulator (t : _ t) =
   match Lws_context.simulator_specific t.context with
-  | Cyclesim x -> x.simulator
+  | Cyclesim x -> Lws_context.Simulator_specific.Cyclesim.simulator x
   | Evsim _ -> assert false
+;;
+
+let cycle_impl (t : _ t) sim =
+  let step_number = Lws_core.Evaluator.step_number t.evaluator in
+  let triggers @ local =
+    Iarray.Local.filter_map t.triggers_and_periods ~f:(fun (trigger, period) -> exclave_
+      match step_number mod period = 0 with
+      | true -> Some trigger
+      | false -> None)
+  in
+  Lws_core.Evaluator.step t.evaluator triggers;
+  Cyclesim.cycle sim
+;;
+
+let cycle ?(n = 1) (t : _ t) =
+  let sim = active_simulator t in
+  for _ = 1 to n do
+    cycle_impl t sim
+  done
 ;;
 
 let poll_task (t : _ t) ev =
@@ -47,22 +67,36 @@ let poll_task (t : _ t) ev =
     Option.iter t.shared_config.timeout ~f:(fun timeout ->
       if Lws_core.Evaluator.step_number t.evaluator - start_step >= timeout
       then raise_s [%message "LWS simulation timed out" (timeout : int)]);
-    let step_number = Lws_core.Evaluator.step_number t.evaluator in
-    let triggers @ local =
-      Iarray.Local.filter_map t.triggers_and_periods ~f:(fun (trigger, period) -> exclave_
-        match step_number mod period = 0 with
-        | true -> Some trigger
-        | false -> None)
-    in
-    Lws_core.Evaluator.step t.evaluator triggers;
-    Cyclesim.cycle sim
+    cycle_impl t sim
   done;
   Or_null.value_exn (Lws_core.Task.read ev)
+;;
+
+let run ?trigger ~(here : [%call_pos]) t thunk =
+  poll_task t (schedule_task ?trigger ~here t thunk)
 ;;
 
 let resolve_trigger_by_period (t : _ t) period =
   Iarray.find_map t.triggers_and_periods ~f:(fun (trigger, trigger_period) ->
     if period = trigger_period then Some trigger else None)
+;;
+
+let waveform_trace (t : _ Lws_context.t t) (mode : [ `on | `off ]) =
+  match Lws_context.simulator_specific t.context with
+  | Cyclesim _cyclesim ->
+    (match mode with
+     | `off ->
+       Lws_context.Private.Simulator_specific.Cyclesim.set_simulator_and_waveform
+         t.context
+         t.base_unwrapped_simulator
+         None
+     | `on ->
+       let waveform, sim = Cyclesim.Waveform.create t.base_unwrapped_simulator in
+       Lws_context.Private.Simulator_specific.Cyclesim.set_simulator_and_waveform
+         t.context
+         sim
+         (Some waveform))
+  | Evsim _ -> raise_s [%message "waveform_trace is only supported for cyclesim"]
 ;;
 
 module Backend_specific_config = struct
@@ -103,19 +137,35 @@ module With_interface (I : Interface.S) (O : Interface.S) = struct
     =
     let shared_config = config in
     let config = backend_specific_config in
-    let base_unwrapped_simulator =
+    let base_unwrapped_simulator, assertions =
       let scope = Runtime_utils.create_scope_from_shared_config shared_config in
       let create_fn = create_fn scope in
-      match config.simulation_backend with
-      | Hardcaml -> Sim.create ~config:config.cyclesim_config create_fn
-      | Verilator cache -> Vsim.create ~cache ~config:config.cyclesim_config create_fn
+      let circuit_config =
+        if shared_config.assertions
+        then Some (Assertions.circuit_config_with_assertions scope)
+        else None
+      in
+      let sim =
+        match config.simulation_backend with
+        | Hardcaml -> Sim.create ~config:config.cyclesim_config ?circuit_config create_fn
+        | Verilator cache ->
+          (match circuit_config with
+           | None -> ()
+           | Some (_ : Circuit.Config.t) ->
+             raise_s
+               [%message
+                 "Assertions are not supported with the verilator simulation backend"]);
+          Vsim.create ~cache ~config:config.cyclesim_config create_fn
+      in
+      let assertions, sim =
+        if shared_config.assertions
+        then Assertions.trace sim (Scope.assertion_manager scope)
+        else Assertions.trace sim None
+      in
+      sim, assertions
     in
     let waveform, sim =
-      if config.waves
-      then (
-        let waves, sim = Hardcaml_waveterm.Waveform.create base_unwrapped_simulator in
-        Some waves, sim)
-      else None, base_unwrapped_simulator
+      Cyclesim.Waveform.create_if ~enabled:config.waves base_unwrapped_simulator
     in
     let default_trigger, trigger_by_clock_port_name, triggers_and_periods =
       match config.cyclesim_config.clock_mode with
@@ -152,11 +202,13 @@ module With_interface (I : Interface.S) (O : Interface.S) = struct
         { Before_and_after_edge.before_edge; after_edge }
       in
       let simulator_specific =
-        Lws_context.Simulator_specific.Cyclesim { simulator = sim; waveform }
+        Lws_context.Simulator_specific.Cyclesim
+          (Lws_context.Private.Simulator_specific.Cyclesim.create ~simulator:sim)
       in
       Lws_context.Private.create
         ~inputs
         ~outputs
+        ~waveform
         ~simulator_specific
         ~trigger_by_clock_port_name
     in
@@ -166,19 +218,8 @@ module With_interface (I : Interface.S) (O : Interface.S) = struct
     ; triggers_and_periods
     ; context = sim_context
     ; shared_config
+    ; assertions
     }
-  ;;
-
-  let run
-    ?(config : Lws.Config.t = Lws.Config.default)
-    ?(backend_specific_config = Backend_specific_config.default)
-    ~(here : [%call_pos])
-    create_fn
-    testbench
-    =
-    let t = create ~config ~backend_specific_config create_fn in
-    let ev = schedule_task ~here t testbench in
-    poll_task t ev
   ;;
 end
 

@@ -23,7 +23,7 @@ depends: [
   "vec"
   "dune"                      {>= "3.17.0"}
 ]
-available: arch != "arm32" & arch != "x86_32"
+available: arch != "x86_32"
 synopsis: "Lightweight scheduler for Hardcaml testbenches"
 description: "
 Hardcaml LWS (Lightweight Scheduler) provides a lightweight coroutine-based

@@ -12,9 +12,10 @@ module%test [@tags "runtime5-only"] _ = struct
   let%expect_test "cyclesim timeout - single clock" =
     let module L = Lws_cyclesim.With_interface (Single_clock.I) (Single_clock.O) in
     let run testbench =
-      L.run
-        ~config:{ Lws.Config.default with timeout = Some timeout }
-        Single_clock.create
+      Lws_cyclesim.run
+        (L.create
+           ~config:{ Lws.Config.default with timeout = Some timeout }
+           Single_clock.create)
         testbench
     in
     run (step_n_times (timeout - 1));
@@ -30,11 +31,12 @@ module%test [@tags "runtime5-only"] _ = struct
         (Cyclesim_clock_domain.create_list [ "clock_a", 1; "clock_b", 2 ])
     in
     let run testbench =
-      L.run
-        ~config:{ Lws.Config.default with timeout = Some timeout }
-        ~backend_specific_config:
-          (Lws_cyclesim.Backend_specific_config.default_with_clock_mode clock_mode)
-        Dual_clock.create
+      Lws_cyclesim.run
+        (L.create
+           ~config:{ Lws.Config.default with timeout = Some timeout }
+           ~backend_specific_config:
+             (Lws_cyclesim.Backend_specific_config.default_with_clock_mode clock_mode)
+           Dual_clock.create)
         testbench
     in
     run (step_n_times (timeout - 1));
@@ -46,15 +48,16 @@ module%test [@tags "runtime5-only"] _ = struct
   let%expect_test "evsim timeout - single clock" =
     let module L = Lws_evsim.With_interface (Single_clock.I) (Single_clock.O) in
     let run testbench =
-      L.run
-        ~config:{ Lws.Config.default with timeout = Some timeout }
-        ~backend_specific_config:
-          { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
-          ; evsim_config = Lws_evsim.Evsim.Config.default
-          ; waves = false
-          ; default_clock_name = Some "clock"
-          }
-        Single_clock.create
+      Lws_evsim.run
+        (L.create
+           ~config:{ Lws.Config.default with timeout = Some timeout }
+           ~backend_specific_config:
+             { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
+             ; evsim_config = Lws_evsim.Evsim.Config.default
+             ; waves = false
+             ; default_clock_name = Some "clock"
+             }
+           Single_clock.create)
         testbench
     in
     run (step_n_times (timeout - 1));
@@ -66,18 +69,19 @@ module%test [@tags "runtime5-only"] _ = struct
   let%expect_test "evsim timeout - multiple clocks" =
     let module L = Lws_evsim.With_interface (Dual_clock.I) (Dual_clock.O) in
     let run testbench =
-      L.run
-        ~config:{ Lws.Config.default with timeout = Some timeout }
-        ~backend_specific_config:
-          { clocks =
-              [ { port_name = "clock_a"; time = 1; initial_delay = 0 }
-              ; { port_name = "clock_b"; time = 2; initial_delay = 0 }
-              ]
-          ; evsim_config = Lws_evsim.Evsim.Config.default
-          ; waves = false
-          ; default_clock_name = Some "clock_a"
-          }
-        Dual_clock.create
+      Lws_evsim.run
+        (L.create
+           ~config:{ Lws.Config.default with timeout = Some timeout }
+           ~backend_specific_config:
+             { clocks =
+                 [ { port_name = "clock_a"; time = 1; initial_delay = 0 }
+                 ; { port_name = "clock_b"; time = 2; initial_delay = 0 }
+                 ]
+             ; evsim_config = Lws_evsim.Evsim.Config.default
+             ; waves = false
+             ; default_clock_name = Some "clock_a"
+             }
+           Dual_clock.create)
         testbench
     in
     run (step_n_times (timeout - 1));

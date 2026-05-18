@@ -3,7 +3,7 @@ open Hardcaml_lws
 module Dut = Single_clock_domain_counter
 module L = Lws_cyclesim.With_interface (Dut.I) (Dut.O)
 
-let run tb = L.run Dut.create tb
+let run tb = Lws_cyclesim.run (L.create Dut.create) tb
 
 let sanitize_output init =
   (* The expect test collector relies on the following 3 strings (case sensitive) to
@@ -46,7 +46,7 @@ let%expect_test ("spawned task crashes when main task is stepping."
   [@tags "runtime5-only"])
   =
   test_this_must_raise (fun (h @ local) ->
-    Lws.spawn' h (fun h -> Test_exn_backtrace_testbench.raise_and_die h);
+    Lws.spawn_unit h (fun h -> Test_exn_backtrace_testbench.raise_and_die h);
     Lws.step ~n:2 h);
   [%expect
     {|
@@ -89,7 +89,7 @@ let%expect_test ("spawned task crashes when a different spawned task is waiting 
         Lws.step h;
         Test_exn_backtrace_testbench.raise_and_die h)
     in
-    Lws.spawn' h (fun h -> Lws.wait h ev);
+    Lws.spawn_unit h (fun h -> Lws.wait h ev);
     Lws.step h);
   [%expect
     {|

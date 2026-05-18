@@ -7,20 +7,21 @@ module%test [@tags "runtime5-only"] _ = struct
   let run_with_cyclesim testbench =
     let module Lws_backend = Lws_cyclesim in
     let module L = Lws_backend.With_interface (Dut.I) (Dut.O) in
-    L.run Dut.create testbench
+    Lws_backend.run (L.create Dut.create) testbench
   ;;
 
   let run_with_evsim testbench =
     let module Lws_backend = Lws_evsim in
     let module L = Lws_backend.With_interface (Dut.I) (Dut.O) in
-    L.run
-      ~backend_specific_config:
-        { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
-        ; evsim_config = Lws_backend.Evsim.Config.default
-        ; waves = true
-        ; default_clock_name = Some "clock"
-        }
-      Dut.create
+    Lws_backend.run
+      (L.create
+         ~backend_specific_config:
+           { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
+           ; evsim_config = Lws_backend.Evsim.Config.default
+           ; waves = true
+           ; default_clock_name = Some "clock"
+           }
+         Dut.create)
       testbench
   ;;
 
@@ -82,6 +83,32 @@ module%test [@tags "runtime5-only"] _ = struct
         0 1
         1 0
         0 0 0
+        |}])
+  ;;
+
+  let%expect_test "step with n=0 is a no-op" =
+    let testbench (h @ local) ({ inputs; outputs; _ } : sim_context) =
+      inputs.enable := Bits.vdd;
+      Lws.step ~n:1 h;
+      printf
+        "after step ~n:1 count=%d\n"
+        (Bits.to_unsigned_int !(outputs.after_edge.count));
+      Lws.step ~n:0 h;
+      printf
+        "after step ~n:0 count=%d\n"
+        (Bits.to_unsigned_int !(outputs.after_edge.count));
+      Lws.step ~n:1 h;
+      printf
+        "after step ~n:1 count=%d\n"
+        (Bits.to_unsigned_int !(outputs.after_edge.count))
+    in
+    List.iter [ run_with_cyclesim; run_with_evsim ] ~f:(fun run ->
+      run testbench;
+      [%expect
+        {|
+        after step ~n:1 count=1
+        after step ~n:0 count=1
+        after step ~n:1 count=2
         |}])
   ;;
 

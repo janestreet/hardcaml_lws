@@ -2,6 +2,6 @@
  (name hardcaml_lws)
  (public_name hardcaml_lws)
  (libraries core handled_effect hardcaml hardcaml_event_driven_sim
-   hardcaml_verilator hardcaml_waveterm unique vec)
+   hardcaml_verilator hardcaml_waveterm hardcaml_waveterm.kernel unique vec)
  (preprocess
   (pps ppx_jane)))

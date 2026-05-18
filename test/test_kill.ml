@@ -6,7 +6,7 @@ module Single_clock = Single_clock_domain_counter
 module%test [@tags "runtime5-only"] _ = struct
   let run_with_cyclesim testbench =
     let module L = Lws_cyclesim.With_interface (Single_clock.I) (Single_clock.O) in
-    L.run Single_clock.create testbench
+    Lws_cyclesim.run (L.create Single_clock.create) testbench
   ;;
 
   type sim_context = Lws_context.M(Single_clock.I)(Single_clock.O).t
@@ -110,7 +110,7 @@ module%test [@tags "runtime5-only"] _ = struct
             Lws.step h
           done)
       in
-      Lws.spawn' h (fun h ->
+      Lws.spawn_unit h (fun h ->
         for i = 1 to 5 do
           printf "task B iteration %d\n" i;
           Lws.step h

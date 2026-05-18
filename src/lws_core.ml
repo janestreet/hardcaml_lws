@@ -162,7 +162,7 @@ module Evaluator = struct
         match thunk.state with
         | Unstarted computation -> handle_result t thunk (E.run computation)
         | Running k_uniq ->
-          let k = Unique.Once.get_exn k_uniq in
+          let k = Unique.Once.take_exn k_uniq in
           handle_result t thunk (Handled_effect.continue k () [])
         | Finished _ | Killed -> Ok ())
       else Ok ()

@@ -4,6 +4,7 @@
     To execute a testbench, users should use the backend modules. See {!Hardcaml_lws} for
     the available backends. *)
 
+open Core
 open Hardcaml
 module Before_and_after_edge = Before_and_after_edge
 
@@ -12,6 +13,7 @@ module Config : sig
   type t =
     { timeout : int option
     ; auto_label_hierarchical_ports : bool
+    ; assertions : bool
     }
 
   val default : t
@@ -67,7 +69,25 @@ type ('a, 'ret) spawn :=
 val spawn : ('a, 'a Task.t) spawn
 
 (** Similar to [spawn], but disregards the Task.t object *)
-val spawn' : (unit, unit) spawn
+val spawn_unit : (unit, unit) spawn
+
+(** Similar to [spawn], but disregards the Task.t object *)
+val spawn_never_returns : (never_returns, unit) spawn
 
 (** Steps the current computation until the given Task.t resolves *)
 val wait : here:[%call_pos] -> Handler.t @ local -> 'a Task.t -> 'a
+
+(** Steps the current computation until the thunk returns Some . Evaluates the thunk first
+    before the first invocation of [Lws.step]. *)
+val step_until_some
+  :  here:[%call_pos]
+  -> Handler.t @ local
+  -> (unit -> 'a option) @ local
+  -> 'a
+
+(** Similar to [step_until_some], but works with or_null. *)
+val step_until_this
+  :  here:[%call_pos]
+  -> Handler.t @ local
+  -> (unit -> 'a or_null) @ local
+  -> 'a

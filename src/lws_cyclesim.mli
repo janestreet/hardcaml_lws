@@ -12,7 +12,21 @@ open Hardcaml
 
 include Lws_runtime.S (** @inline *)
 
+(** Steps the simulator by [n] cycles, which will result in all scheduled tasks to
+    progress by one cycle. *)
+val cycle : ?n:int -> _ t -> unit
+
 val resolve_trigger_by_period : _ t -> int -> Lws.Trigger.t option
+
+(** Controls waveform tracing. [`on] replaces the current [Waveform.t] with a freshly
+    traced one. [`off] disables tracing, causing
+    [Lws_context.Simulator_specific.Cyclesim.waveform] to return [None]. *)
+val waveform_trace : _ Lws_context.t t -> [ `on | `off ] -> unit
+
+(** Returns the assertion tracking state. It is only populated when the simulator was
+    created with [Lws.Config.assertions = true]; otherwise [Assertions.results] returns
+    [None]. See [Hardcaml.Assertions]. *)
+val assertions : _ t -> Assertions.t
 
 module Backend_specific_config : sig
   module Simulation_backend = Hardcaml_verilator.Simulation_backend
@@ -36,14 +50,6 @@ module With_interface (I : Hardcaml.Interface.S) (O : Hardcaml.Interface.S) : si
     -> ?backend_specific_config:Backend_specific_config.t
     -> create_fn
     -> sim_context t
-
-  val run
-    :  ?config:Lws.Config.t
-    -> ?backend_specific_config:Backend_specific_config.t
-    -> here:[%call_pos]
-    -> create_fn
-    -> (Lws.Handler.t @ local -> sim_context -> 'a)
-    -> 'a
 end
 
 val to_polymorphic : 'context t -> 'context Lws_runtime.t

@@ -3,7 +3,8 @@ module type S = sig
 
   (** {2 API to interact with tasks} *)
 
-  (** Schedule a computation to be run *)
+  (** Schedule a computation to be run. If you want to schedule and poll the task
+      immediately, consider using [run]. *)
   val schedule_task
     :  ?trigger:Lws.Trigger.t
          (** When [trigger] is not provided, the runtime will choose a default trigger.
@@ -16,6 +17,14 @@ module type S = sig
 
   (** Given a task, poll until completion *)
   val poll_task : _ t -> 'a Lws.Task.t -> 'a
+
+  (** similar to [run t task] is identical to [poll_task t (schedule_task t task)] *)
+  val run
+    :  ?trigger:Lws.Trigger.t
+    -> here:[%call_pos]
+    -> 'context t
+    -> (Lws.Handler.t @ local -> 'context -> 'a)
+    -> 'a
 
   val resolve_trigger_by_clock_name : _ t -> string -> Lws.Trigger.t option
   val context : 'context t -> 'context

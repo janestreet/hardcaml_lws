@@ -11,12 +11,13 @@ module Make_tests (M : sig
   end) =
 struct
   let run testbench =
-    L.run
-      ~backend_specific_config:
-        { Lws_cyclesim.Backend_specific_config.default with
-          simulation_backend = M.simulation_backend
-        }
-      Dut.create
+    Lws_cyclesim.run
+      (L.create
+         ~backend_specific_config:
+           { Lws_cyclesim.Backend_specific_config.default with
+             simulation_backend = M.simulation_backend
+           }
+         Dut.create)
       testbench
   ;;
 

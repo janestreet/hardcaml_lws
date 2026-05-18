@@ -64,6 +64,10 @@ let schedule_task ?trigger ~(here : [%call_pos]) t thunk =
     thunk h t.context)
 ;;
 
+let run ?trigger ~(here : [%call_pos]) t thunk =
+  poll_task t (schedule_task ?trigger ~here t thunk)
+;;
+
 module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
   type sim_context = (Bits.t ref I.t, Bits.t ref O.t) Lws_context.t
   type create_fn = Scope.t -> Signal.t I.t -> Signal.t O.t
@@ -108,7 +112,7 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
       Sim.create ~config:config.evsim_config (create_fn scope)
     in
     let%tydi waveterm_processes, waveform =
-      let open Evsim.Waveterm.Make (Hardcaml_event_driven_sim.Two_state_logic) in
+      let open Hardcaml_event_driven_sim.Two_state_simulator.Waveterm in
       if config.waves
       then (
         let%tydi { processes; waveform } =
@@ -179,7 +183,9 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
       Lws_context.Private.create
         ~inputs:sim_context_inputs
         ~outputs:sim_context_outputs
-        ~simulator_specific:(Evsim { simulator; waveform })
+        ~waveform
+        ~simulator_specific:
+          (Evsim (Lws_context.Private.Simulator_specific.Evsim.create ~simulator))
         ~trigger_by_clock_port_name
     in
     let default_trigger =
@@ -197,26 +203,6 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
     ; default_trigger
     ; shared_config
     }
-  ;;
-
-  let run
-    ?(config : Lws.Config.t = Lws.Config.default)
-    ~(here : [%call_pos])
-    ~(backend_specific_config : Backend_specific_config.t)
-    create_fn
-    testbench
-    =
-    let t = create ~config ~backend_specific_config create_fn in
-    let trigger =
-      match t.default_trigger with
-      | None ->
-        raise_s
-          [%message
-            "Lws_evsim called [run] without given a default clock name, is not allowed "]
-      | Some default_trigger -> default_trigger
-    in
-    let ev = schedule_task ~trigger ~here t testbench in
-    poll_task t ev
   ;;
 end
 

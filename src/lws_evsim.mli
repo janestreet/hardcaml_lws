@@ -31,14 +31,6 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) : sig
     -> backend_specific_config:Backend_specific_config.t
     -> create_fn
     -> sim_context t
-
-  val run
-    :  ?config:Lws.Config.t
-    -> here:[%call_pos]
-    -> backend_specific_config:Backend_specific_config.t
-    -> create_fn
-    -> (Lws.Handler.t @ local -> sim_context -> 'a)
-    -> 'a
 end
 
 val to_polymorphic : 'context t -> 'context Lws_runtime.t

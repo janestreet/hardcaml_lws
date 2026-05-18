@@ -5,22 +5,17 @@ open Hardcaml
 
 module Simulator_specific : sig
   module Cyclesim : sig
-    module Waveform = Hardcaml_waveterm.Waveform
+    type ('i, 'o) t
 
-    type ('i, 'o) t =
-      { simulator : ('i, 'o) Cyclesim.t
-      ; waveform : Waveform.t option
-      }
+    val simulator : ('i, 'o) t -> ('i, 'o) Cyclesim.t
   end
 
   module Evsim : sig
     module Evsim = Hardcaml_event_driven_sim.Two_state_simulator
-    module Waveform = Evsim.Waveterm.Waveform
 
-    type t =
-      { simulator : Evsim.Simulator.t
-      ; waveform : Waveform.t option
-      }
+    type t
+
+    val simulator : t -> Evsim.Simulator.t
   end
 
   type ('i, 'o) t =
@@ -34,21 +29,12 @@ type ('i, 'o) t =
   { inputs : 'i
   ; outputs : 'o Before_and_after_edge.t
   ; internal : ('i, 'o) internal
-  (** Access the underlying simulator object. Users should be careful interacting with the
-      underlying simulator, as that can mess with how LWS interacts with the simulators. *)
   }
 
+val waveform : ('i, 'o) t -> Hardcaml_waveterm.Waveform.t option
+
 module Waveform : sig
-  type 'a with_options =
-    ?display_rules:Hardcaml_waveterm.Display_rules.t
-    -> ?display_width:int
-    -> ?display_height:int
-    -> ?display_values:bool
-    -> ?wave_width:int
-    -> ?signals_width:int
-    -> ?start_cycle:int
-    -> ?signals_alignment:Hardcaml_waveterm.Text_alignment.t
-    -> 'a
+  type 'a with_options = 'a Hardcaml_waveterm_kernel.Waveform.with_options
 
   val print : ?channel:Out_channel.t -> (('i, 'o) t -> unit) with_options
 
@@ -63,7 +49,10 @@ module Waveform : sig
     -> (('i, 'o) t -> unit) with_options
 end
 
+(** Access the underlying simulator object. Users should be careful interacting with the
+    underlying simulator, as that can mess with how LWS interacts with the simulators. *)
 val simulator_specific : ('i, 'o) t -> ('i, 'o) Simulator_specific.t
+
 val resolve_trigger_by_clock_port_name : _ t -> string -> Lws_trigger.t option
 
 (** Similar to [Lws.spawn], but it implicitly looks up the appropriate trigger for running
@@ -85,7 +74,28 @@ module Private : sig
   val create
     :  inputs:'i
     -> outputs:'o Before_and_after_edge.t
+    -> waveform:Hardcaml_waveterm.Waveform.t option
     -> simulator_specific:('i, 'o) Simulator_specific.t
     -> trigger_by_clock_port_name:Lws_trigger.t String.Map.t
     -> ('i, 'o) t
+
+  module Simulator_specific : sig
+    module Cyclesim : sig
+      val create
+        :  simulator:('i, 'o) Hardcaml.Cyclesim.t
+        -> ('i, 'o) Simulator_specific.Cyclesim.t
+
+      val set_simulator_and_waveform
+        :  ('i, 'o) t
+        -> ('i, 'o) Hardcaml.Cyclesim.t
+        -> Hardcaml_waveterm.Waveform.t option
+        -> unit
+    end
+
+    module Evsim : sig
+      val create
+        :  simulator:Simulator_specific.Evsim.Evsim.Simulator.t
+        -> Simulator_specific.Evsim.t
+    end
+  end
 end

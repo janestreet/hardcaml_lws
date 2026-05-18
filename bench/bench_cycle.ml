@@ -39,7 +39,7 @@ let%bench_fun "with LWS" =
       Lws.step h
     done
   in
-  fun () -> L.run Trivial_circuit.create testbench
+  fun () -> Lws_cyclesim.run (L.create Trivial_circuit.create) testbench
 ;;
 
 let%bench_fun "with Step effectful" =

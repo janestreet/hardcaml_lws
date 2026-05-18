@@ -3,22 +3,19 @@ open Hardcaml
 
 module Simulator_specific = struct
   module Cyclesim = struct
-    module Waveform = Hardcaml_waveterm.Waveform
+    type ('i, 'o) t = { mutable simulator : ('i, 'o) Cyclesim.t }
 
-    type ('i, 'o) t =
-      { simulator : ('i, 'o) Cyclesim.t
-      ; waveform : Waveform.t option
-      }
+    let simulator t = t.simulator
+    let create ~simulator = { simulator }
   end
 
   module Evsim = struct
     module Evsim = Hardcaml_event_driven_sim.Two_state_simulator
-    module Waveform = Evsim.Waveterm.Waveform
 
-    type t =
-      { simulator : Evsim.Simulator.t
-      ; waveform : Waveform.t option
-      }
+    type t = { simulator : Evsim.Simulator.t }
+
+    let simulator t = t.simulator
+    let create ~simulator = { simulator }
   end
 
   type ('i, 'o) t =
@@ -28,6 +25,7 @@ end
 
 type ('i, 'o) internal =
   { simulator_specific : ('i, 'o) Simulator_specific.t
+  ; mutable waveform : Hardcaml_waveterm.Waveform.t option
   ; trigger_by_clock_port_name : Lws_trigger.t String.Map.t
   }
 
@@ -35,10 +33,9 @@ type ('i, 'o) t =
   { inputs : 'i
   ; outputs : 'o Before_and_after_edge.t
   ; internal : ('i, 'o) internal
-  (** Access the underlying simulator object. Users should be careful interacting with the
-      underlying simulator, as that can mess with how LWS interacts with the simulators. *)
   }
 
+let waveform t = t.internal.waveform
 let simulator_specific t = t.internal.simulator_specific
 
 let resolve_trigger_by_clock_port_name t p =
@@ -69,26 +66,37 @@ module M (I : T1) (O : T1) = struct
 end
 
 module Private = struct
-  let create ~inputs ~outputs ~simulator_specific ~trigger_by_clock_port_name =
-    { inputs; outputs; internal = { simulator_specific; trigger_by_clock_port_name } }
+  let create ~inputs ~outputs ~waveform ~simulator_specific ~trigger_by_clock_port_name =
+    { inputs
+    ; outputs
+    ; internal = { simulator_specific; waveform; trigger_by_clock_port_name }
+    }
   ;;
+
+  module Simulator_specific = struct
+    module Cyclesim = struct
+      let create = Simulator_specific.Cyclesim.create
+
+      let set_simulator_and_waveform t simulator waveform =
+        match t.internal.simulator_specific with
+        | Cyclesim cyclesim ->
+          cyclesim.simulator <- simulator;
+          t.internal.waveform <- waveform
+        | Evsim _ -> failwith "Trying to set Cyclesim data on an Evsim context"
+      ;;
+    end
+
+    module Evsim = struct
+      let create = Simulator_specific.Evsim.create
+    end
+  end
 end
 
 module Waveform = struct
-  type 'a with_options =
-    ?display_rules:Hardcaml_waveterm.Display_rules.t
-    -> ?display_width:int
-    -> ?display_height:int
-    -> ?display_values:bool
-    -> ?wave_width:int
-    -> ?signals_width:int
-    -> ?start_cycle:int
-    -> ?signals_alignment:Hardcaml_waveterm.Text_alignment.t
-    -> 'a
+  type 'a with_options = 'a Hardcaml_waveterm_kernel.Waveform.with_options
 
   let print'
-    cyclesim
-    evsim
+    f
     ()
     ?display_rules
     ?display_width
@@ -100,51 +108,26 @@ module Waveform = struct
     ?signals_alignment
     t
     =
-    match simulator_specific t with
-    | Cyclesim { waveform; _ } ->
-      Option.iter waveform ~f:(fun waves ->
-        cyclesim
-          ?display_rules
-          ?display_width
-          ?display_height
-          ?display_values
-          ?wave_width
-          ?signals_width
-          ?start_cycle
-          ?signals_alignment
-          waves)
-    | Evsim { waveform; _ } ->
-      Option.iter waveform ~f:(fun waves ->
-        evsim
-          ?display_rules
-          ?display_width
-          ?display_height
-          ?display_values
-          ?wave_width
-          ?signals_width
-          ?start_cycle
-          ?signals_alignment
-          waves)
+    Option.iter t.internal.waveform ~f:(fun waves ->
+      f
+        ?display_rules
+        ?display_width
+        ?display_height
+        ?display_values
+        ?wave_width
+        ?signals_width
+        ?start_cycle
+        ?signals_alignment
+        waves)
   ;;
 
-  let print ?channel =
-    print'
-      (Simulator_specific.Cyclesim.Waveform.print ?channel)
-      (Simulator_specific.Evsim.Waveform.print ?channel)
-      ()
-  ;;
+  let print ?channel = print' (Hardcaml_waveterm.Waveform.print ?channel) ()
 
   let expect ?show_digest ?serialize_to =
-    print'
-      (Simulator_specific.Cyclesim.Waveform.expect ?show_digest ?serialize_to)
-      (Simulator_specific.Evsim.Waveform.expect ?show_digest ?serialize_to)
-      ()
+    print' (Hardcaml_waveterm.Waveform.expect ?show_digest ?serialize_to) ()
   ;;
 
   let expect_exact ?show_digest ?serialize_to =
-    print'
-      (Simulator_specific.Cyclesim.Waveform.expect_exact ?show_digest ?serialize_to)
-      (Simulator_specific.Evsim.Waveform.expect_exact ?show_digest ?serialize_to)
-      ()
+    print' (Hardcaml_waveterm.Waveform.expect_exact ?show_digest ?serialize_to) ()
   ;;
 end
