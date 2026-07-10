@@ -98,10 +98,10 @@ struct
   ;;
 end
 
-module%test [@tags "runtime5-only"] With_hardcaml_cyclesim = Make_tests (struct
+module%test With_hardcaml_cyclesim = Make_tests (struct
     let simulation_backend = Hardcaml_verilator.Simulation_backend.Hardcaml
   end)
 
-module%test [@tags "runtime5-only"] With_hardcaml_verilator = Make_tests (struct
+module%test With_hardcaml_verilator = Make_tests (struct
     let simulation_backend = Hardcaml_verilator.Simulation_backend.Verilator No_cache
   end)

@@ -3,7 +3,7 @@ open Hardcaml_lws
 open Expect_test_helpers_core
 module Single_clock = Single_clock_domain_counter
 
-module%test [@tags "runtime5-only"] _ = struct
+module%test _ = struct
   let run_with_cyclesim testbench =
     let module L = Lws_cyclesim.With_interface (Single_clock.I) (Single_clock.O) in
     Lws_cyclesim.run (L.create Single_clock.create) testbench

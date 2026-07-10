@@ -3,7 +3,7 @@ open Hardcaml
 open Hardcaml_lws
 module Dut = Single_clock_domain_counter
 
-module%test [@tags "runtime5-only"] _ = struct
+module%test _ = struct
   let run_with_cyclesim testbench =
     let module Lws_backend = Lws_cyclesim in
     let module L = Lws_backend.With_interface (Dut.I) (Dut.O) in
@@ -16,10 +16,12 @@ module%test [@tags "runtime5-only"] _ = struct
     Lws_backend.run
       (L.create
          ~backend_specific_config:
-           { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
-           ; evsim_config = Lws_backend.Evsim.Config.default
-           ; waves = true
-           ; default_clock_name = Some "clock"
+           { common =
+               { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
+               ; waves = true
+               ; default_clock_name = Some "clock"
+               }
+           ; backend = Lws_backend.Evsim.Config.default
            }
          Dut.create)
       testbench
@@ -157,10 +159,12 @@ module%test [@tags "runtime5-only"] _ = struct
       let lws =
         L_evsim.create
           ~backend_specific_config:
-            { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
-            ; evsim_config = Lws_evsim.Evsim.Config.default
-            ; waves = false
-            ; default_clock_name = Some "clock"
+            { common =
+                { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
+                ; waves = false
+                ; default_clock_name = Some "clock"
+                }
+            ; backend = Lws_evsim.Evsim.Config.default
             }
           Dut.create
       in

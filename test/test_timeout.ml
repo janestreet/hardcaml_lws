@@ -5,7 +5,7 @@ open Expect_test_helpers_core
 module Single_clock = Single_clock_domain_counter
 module Dual_clock = Dual_clock_domain_counter
 
-module%test [@tags "runtime5-only"] _ = struct
+module%test _ = struct
   let step_n_times n (h @ local) _ = Lws.step ~n h
   let timeout = 10
 
@@ -52,10 +52,12 @@ module%test [@tags "runtime5-only"] _ = struct
         (L.create
            ~config:{ Lws.Config.default with timeout = Some timeout }
            ~backend_specific_config:
-             { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
-             ; evsim_config = Lws_evsim.Evsim.Config.default
-             ; waves = false
-             ; default_clock_name = Some "clock"
+             { common =
+                 { clocks = [ { port_name = "clock"; time = 1; initial_delay = 0 } ]
+                 ; waves = false
+                 ; default_clock_name = Some "clock"
+                 }
+             ; backend = Lws_evsim.Evsim.Config.default
              }
            Single_clock.create)
         testbench
@@ -73,13 +75,15 @@ module%test [@tags "runtime5-only"] _ = struct
         (L.create
            ~config:{ Lws.Config.default with timeout = Some timeout }
            ~backend_specific_config:
-             { clocks =
-                 [ { port_name = "clock_a"; time = 1; initial_delay = 0 }
-                 ; { port_name = "clock_b"; time = 2; initial_delay = 0 }
-                 ]
-             ; evsim_config = Lws_evsim.Evsim.Config.default
-             ; waves = false
-             ; default_clock_name = Some "clock_a"
+             { common =
+                 { clocks =
+                     [ { port_name = "clock_a"; time = 1; initial_delay = 0 }
+                     ; { port_name = "clock_b"; time = 2; initial_delay = 0 }
+                     ]
+                 ; waves = false
+                 ; default_clock_name = Some "clock_a"
+                 }
+             ; backend = Lws_evsim.Evsim.Config.default
              }
            Dual_clock.create)
         testbench

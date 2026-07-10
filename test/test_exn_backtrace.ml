@@ -29,7 +29,7 @@ let test_this_must_raise tb =
    testbench. The tests' expect test backtrace output should should include this function.
 *)
 
-let%expect_test ("main task crashes" [@tags "runtime5-only"]) =
+let%expect_test "main task crashes" =
   test_this_must_raise (fun (h @ local) -> Test_exn_backtrace_testbench.raise_and_die h);
   [%expect
     {|
@@ -42,9 +42,7 @@ let%expect_test ("main task crashes" [@tags "runtime5-only"]) =
     |}]
 ;;
 
-let%expect_test ("spawned task crashes when main task is stepping."
-  [@tags "runtime5-only"])
-  =
+let%expect_test "spawned task crashes when main task is stepping." =
   test_this_must_raise (fun (h @ local) ->
     Lws.spawn_unit h (fun h -> Test_exn_backtrace_testbench.raise_and_die h);
     Lws.step ~n:2 h);
@@ -59,9 +57,7 @@ let%expect_test ("spawned task crashes when main task is stepping."
     |}]
 ;;
 
-let%expect_test ("spawned task crashes when main task is waiting for it."
-  [@tags "runtime5-only"])
-  =
+let%expect_test "spawned task crashes when main task is waiting for it." =
   test_this_must_raise (fun (h @ local) ->
     let ev =
       Lws.spawn h (fun h ->
@@ -80,9 +76,7 @@ let%expect_test ("spawned task crashes when main task is waiting for it."
     |}]
 ;;
 
-let%expect_test ("spawned task crashes when a different spawned task is waiting for it."
-  [@tags "runtime5-only"])
-  =
+let%expect_test "spawned task crashes when a different spawned task is waiting for it." =
   test_this_must_raise (fun (h @ local) ->
     let ev =
       Lws.spawn h (fun h ->

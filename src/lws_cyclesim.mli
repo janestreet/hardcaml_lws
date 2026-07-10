@@ -16,6 +16,9 @@ include Lws_runtime.S (** @inline *)
     progress by one cycle. *)
 val cycle : ?n:int -> _ t -> unit
 
+(** Returns how many times [cycle] has been called. *)
+val cycle_num : _ t -> int
+
 val resolve_trigger_by_period : _ t -> int -> Lws.Trigger.t option
 
 (** Controls waveform tracing. [`on] replaces the current [Waveform.t] with a freshly

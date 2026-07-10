@@ -21,6 +21,7 @@ module Simulator_specific : sig
   type ('i, 'o) t =
     | Cyclesim of ('i, 'o) Cyclesim.t
     | Evsim of Evsim.t
+    | Cosim
 end
 
 type ('i, 'o) internal

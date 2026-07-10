@@ -12,13 +12,19 @@ module Backend_specific_config : sig
       }
   end
 
+  module Common : sig
+    type t =
+      { clocks : Clock.t list
+      ; default_clock_name : string option
+      (** When specified, all tasks by default will be spawned in the above clock domain,
+          if ~trigger is not specified. *)
+      ; waves : bool
+      }
+  end
+
   type t =
-    { clocks : Clock.t list
-    ; default_clock_name : string option
-    (** When specified, all tasks by default will be spawned in the above clock domain, if
-        ~trigger is not specified. *)
-    ; evsim_config : Evsim.Config.t
-    ; waves : bool
+    { common : Common.t
+    ; backend : Evsim.Config.t
     }
 end
 

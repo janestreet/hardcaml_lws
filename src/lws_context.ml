@@ -21,6 +21,7 @@ module Simulator_specific = struct
   type ('i, 'o) t =
     | Cyclesim of ('i, 'o) Cyclesim.t
     | Evsim of Evsim.t
+    | Cosim
 end
 
 type ('i, 'o) internal =
@@ -83,6 +84,7 @@ module Private = struct
           cyclesim.simulator <- simulator;
           t.internal.waveform <- waveform
         | Evsim _ -> failwith "Trying to set Cyclesim data on an Evsim context"
+        | Cosim -> failwith "Trying to set Cyclesim data on an Cosim context"
       ;;
     end
 

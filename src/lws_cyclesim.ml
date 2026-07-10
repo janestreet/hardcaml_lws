@@ -35,10 +35,13 @@ let schedule_task ?trigger ~(here : [%call_pos]) t thunk =
     thunk h t.context)
 ;;
 
+let cycle_num (t : _ t) = Lws_core.Evaluator.step_number t.evaluator
+
 let active_simulator (t : _ t) =
   match Lws_context.simulator_specific t.context with
   | Cyclesim x -> Lws_context.Simulator_specific.Cyclesim.simulator x
   | Evsim _ -> assert false
+  | Cosim -> assert false
 ;;
 
 let cycle_impl (t : _ t) sim =
@@ -96,7 +99,7 @@ let waveform_trace (t : _ Lws_context.t t) (mode : [ `on | `off ]) =
          t.context
          sim
          (Some waveform))
-  | Evsim _ -> raise_s [%message "waveform_trace is only supported for cyclesim"]
+  | Evsim _ | Cosim -> raise_s [%message "waveform_trace is only supported for cyclesim"]
 ;;
 
 module Backend_specific_config = struct

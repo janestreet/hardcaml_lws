@@ -17,7 +17,7 @@ module Config = struct
     }
 
   let default =
-    { timeout = None; auto_label_hierarchical_ports = false; assertions = false }
+    { timeout = None; auto_label_hierarchical_ports = true; assertions = false }
   ;;
 end
 

@@ -10,9 +10,7 @@ let backend_specific_config =
   { Lws_cyclesim.Backend_specific_config.default with waves = true }
 ;;
 
-let%expect_test ("waveform_trace `on starts a fresh trace, `off disables tracing"
-  [@tags "runtime5-only"])
-  =
+let%expect_test "waveform_trace `on starts a fresh trace, `off disables tracing" =
   let lws = L.create ~backend_specific_config Dut.create in
   Lws_cyclesim.schedule_task lws (fun h (sim_context : sim_context) ->
     sim_context.inputs.enable := Bits.vdd;

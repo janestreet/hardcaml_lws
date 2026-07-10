@@ -24,6 +24,9 @@ depends: [
   "dune"                      {>= "3.17.0"}
 ]
 available: arch != "x86_32"
+conflicts: [
+  "oxcaml-compiler" {< "5.2.0minus39"}
+]
 synopsis: "Lightweight scheduler for Hardcaml testbenches"
 description: "
 Hardcaml LWS (Lightweight Scheduler) provides a lightweight coroutine-based

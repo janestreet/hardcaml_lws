@@ -28,7 +28,7 @@ type sim_context = Lws_context.M(Dut.I)(Dut.O).t
 let create () = L.create ~config:{ Lws.Config.default with assertions = true } Dut.create
 let print_assertions sim = print_s [%sexp (Lws_cyclesim.assertions sim : Assertions.t)]
 
-let%expect_test ("assertion holds for all cycles" [@tags "runtime5-only"]) =
+let%expect_test "assertion holds for all cycles" =
   let sim = create () in
   Lws_cyclesim.run sim (fun (h @ local) ({ inputs; _ } : sim_context) ->
     inputs.x := Bits.vdd;
@@ -37,7 +37,7 @@ let%expect_test ("assertion holds for all cycles" [@tags "runtime5-only"]) =
   [%expect {| (((x_is_high Not_violated))) |}]
 ;;
 
-let%expect_test ("assertion is violated on cycles when x is low" [@tags "runtime5-only"]) =
+let%expect_test "assertion is violated on cycles when x is low" =
   let sim = create () in
   Lws_cyclesim.run sim (fun (h @ local) ({ inputs; _ } : sim_context) ->
     inputs.x := Bits.vdd;
