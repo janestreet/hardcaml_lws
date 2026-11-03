@@ -4,4 +4,10 @@
  (preprocess
   (pps ppx_jane))
  (libraries core handled_effect hardcaml hardcaml_event_driven_sim
-   hardcaml_verilator hardcaml_waveterm hardcaml_waveterm.kernel unique vec))
+   hardcaml_of_verilog hardcaml_verilator hardcaml_waveterm
+   hardcaml_waveterm.kernel unique vec))
+
+(env
+ (_
+  (env-vars
+   (OCAMLPARAM w=-46,keywords=5.2,_))))

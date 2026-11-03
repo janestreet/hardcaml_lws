@@ -16,6 +16,7 @@ depends: [
   "handled_effect"
   "hardcaml"
   "hardcaml_event_driven_sim"
+  "hardcaml_of_verilog"
   "hardcaml_verilator"
   "hardcaml_waveterm"
   "ppx_jane"

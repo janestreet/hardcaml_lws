@@ -39,27 +39,45 @@ type ('i, 'o) t =
 let waveform t = t.internal.waveform
 let simulator_specific t = t.internal.simulator_specific
 
+let reset_cyclesim_exn t =
+  match simulator_specific t with
+  | Cyclesim cyclesim -> Cyclesim.reset (Simulator_specific.Cyclesim.simulator cyclesim)
+  | Evsim _ | Cosim -> raise_s [%message "Expected a Cyclesim-backed LWS context"]
+;;
+
 let resolve_trigger_by_clock_port_name t p =
   Map.find t.internal.trigger_by_clock_port_name p
+;;
+
+let trigger_for_clock_domain sim_ports = function
+  | `Port_name port_name ->
+    (match resolve_trigger_by_clock_port_name sim_ports port_name with
+     | None ->
+       raise_s
+         [%message "No clock port matching the given port name" ~_:(port_name : string)]
+     | Some x -> x)
 ;;
 
 let spawn_in_clock_domain
   ~(here : [%call_pos])
   (handle : Lws.Handler.t @ local)
-  (sim_ports : _ t)
+  sim_ports
   ~clock_domain
   thunk
   =
-  let trigger =
-    match clock_domain with
-    | `Port_name port_name ->
-      (match resolve_trigger_by_clock_port_name sim_ports port_name with
-       | None ->
-         raise_s
-           [%message "No clock port matching the given port name" ~_:(port_name : string)]
-       | Some x -> x)
-  in
+  let trigger = trigger_for_clock_domain sim_ports clock_domain in
   Lws.spawn ~trigger ~here handle thunk
+;;
+
+let spawn_in_clock_domain_unit
+  ~(here : [%call_pos])
+  (handle : Lws.Handler.t @ local)
+  sim_ports
+  ~clock_domain
+  thunk
+  =
+  let trigger = trigger_for_clock_domain sim_ports clock_domain in
+  Lws.spawn_unit ~trigger ~here handle thunk
 ;;
 
 module M (I : T1) (O : T1) = struct
@@ -104,9 +122,9 @@ module Waveform = struct
     ?display_width
     ?display_height
     ?display_values
-    ?wave_width
+    ?wave_scale
     ?signals_width
-    ?start_cycle
+    ?start_time
     ?signals_alignment
     t
     =
@@ -116,9 +134,9 @@ module Waveform = struct
         ?display_width
         ?display_height
         ?display_values
-        ?wave_width
+        ?wave_scale
         ?signals_width
-        ?start_cycle
+        ?start_time
         ?signals_alignment
         waves)
   ;;

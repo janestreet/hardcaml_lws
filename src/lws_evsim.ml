@@ -100,12 +100,21 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
     }
 
   let find_in_input (x : _ I.t) name =
-    List.Assoc.find_exn (I.to_list (I.zip I.port_names x)) name ~equal:String.equal
+    match List.Assoc.find (I.to_list (I.zip I.port_names x)) name ~equal:String.equal with
+    | Some input -> input
+    | None ->
+      raise_s
+        [%message
+          "Couldn't find input"
+            (name : string)
+            "in"
+            (I.(to_list port_names) : string list)]
   ;;
 
   let create'
     (type sim)
     ?(config : Lws.Config.t = Lws.Config.default)
+    ?(flatten_design = true)
     ~(backend_specific_config : Backend_specific_config.Common.t)
     ~create_circuit_and_io
     ~create_sim
@@ -129,7 +138,9 @@ module With_interface (I : Hardcaml.Interface.S) (O : Interface.S) = struct
         ~before_edge:(O.map O.port_widths ~f:(fun w -> ref (Bits.zero w)))
         ~after_edge:(O.map O.port_widths ~f:(fun w -> ref (Bits.zero w)))
     in
-    let scope = Runtime_utils.create_scope_from_shared_config shared_config in
+    let scope =
+      Runtime_utils.create_scope_from_shared_config ~flatten_design shared_config
+    in
     let { circuit_processes; input_ports; output_ports; internal }, sim_data =
       create_circuit_and_io scope
     in

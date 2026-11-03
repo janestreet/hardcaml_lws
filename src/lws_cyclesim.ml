@@ -103,7 +103,30 @@ let waveform_trace (t : _ Lws_context.t t) (mode : [ `on | `off ]) =
 ;;
 
 module Backend_specific_config = struct
-  module Simulation_backend = Hardcaml_verilator.Simulation_backend
+  module Verilator_config = struct
+    type t =
+      { extra_verilog_files : string list
+      ; verilator_args : string list
+      ; clock_names : string list option
+      }
+
+    let default = { extra_verilog_files = []; verilator_args = []; clock_names = None }
+  end
+
+  module Simulation_backend = struct
+    type t =
+      | Hardcaml
+      | Hardcaml_of_verilog of { extra_verilog_files : string list }
+      | Verilator of
+          { cache : Hardcaml_verilator.Cache.t
+          ; config : Verilator_config.t
+          }
+
+    let of_hardcaml_verilator = function
+      | Hardcaml_verilator.Simulation_backend.Hardcaml -> Hardcaml
+      | Verilator cache -> Verilator { cache; config = Verilator_config.default }
+    ;;
+  end
 
   type t =
     { cyclesim_config : Cyclesim.Config.t
@@ -119,14 +142,12 @@ module Backend_specific_config = struct
   ;;
 
   let default_with_clock_mode clock_mode =
-    { cyclesim_config = { Cyclesim.Config.default with clock_mode }
-    ; simulation_backend = Hardcaml
-    ; waves = false
-    }
+    { default with cyclesim_config = { Cyclesim.Config.default with clock_mode } }
   ;;
 end
 
 module With_interface (I : Interface.S) (O : Interface.S) = struct
+  module Of_verilog = Hardcaml_of_verilog.With_interface.Make (I) (O)
   module Sim = Cyclesim.With_interface (I) (O)
   module Vsim = Hardcaml_verilator.With_interface (I) (O)
 
@@ -141,28 +162,49 @@ module With_interface (I : Interface.S) (O : Interface.S) = struct
     let shared_config = config in
     let config = backend_specific_config in
     let base_unwrapped_simulator, assertions =
-      let scope = Runtime_utils.create_scope_from_shared_config shared_config in
+      let scope =
+        Runtime_utils.create_scope_from_shared_config ~flatten_design:true shared_config
+      in
       let create_fn = create_fn scope in
       let circuit_config =
         if shared_config.assertions
-        then Some (Assertions.circuit_config_with_assertions scope)
+        then Some (Scope.circuit_config_with_properties scope)
         else None
       in
       let sim =
         match config.simulation_backend with
         | Hardcaml -> Sim.create ~config:config.cyclesim_config ?circuit_config create_fn
-        | Verilator cache ->
+        | Hardcaml_of_verilog { extra_verilog_files } ->
+          (match circuit_config with
+           | None -> ()
+           | Some (_ : Circuit.Config.t) ->
+             raise_s
+               [%message
+                 "Assertions are not supported with the of-verilog simulation backend"]);
+          let create_fn =
+            Of_verilog.create_from_hardcaml ~extra_verilog_files create_fn
+            |> Or_error.ok_exn
+          in
+          Sim.create ~config:config.cyclesim_config (fun inputs ->
+            create_fn inputs |> Or_error.ok_exn)
+        | Verilator { cache; config = verilator_config } ->
           (match circuit_config with
            | None -> ()
            | Some (_ : Circuit.Config.t) ->
              raise_s
                [%message
                  "Assertions are not supported with the verilator simulation backend"]);
-          Vsim.create ~cache ~config:config.cyclesim_config create_fn
+          Vsim.create
+            ~cache
+            ~config:config.cyclesim_config
+            ~extra_verilog_files:verilator_config.extra_verilog_files
+            ~verilator_args:verilator_config.verilator_args
+            ?clock_names:verilator_config.clock_names
+            create_fn
       in
       let assertions, sim =
         if shared_config.assertions
-        then Assertions.trace sim (Scope.assertion_manager scope)
+        then Assertions.trace sim (Scope.property_manager scope)
         else Assertions.trace sim None
       in
       sim, assertions

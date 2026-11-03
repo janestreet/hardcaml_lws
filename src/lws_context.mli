@@ -54,6 +54,9 @@ end
     underlying simulator, as that can mess with how LWS interacts with the simulators. *)
 val simulator_specific : ('i, 'o) t -> ('i, 'o) Simulator_specific.t
 
+(** Reset the underlying Cyclesim simulator. Raises if the context uses another backend. *)
+val reset_cyclesim_exn : ('i, 'o) t -> unit
+
 val resolve_trigger_by_clock_port_name : _ t -> string -> Lws_trigger.t option
 
 (** Similar to [Lws.spawn], but it implicitly looks up the appropriate trigger for running
@@ -66,6 +69,15 @@ val spawn_in_clock_domain
   -> clock_domain:[ `Port_name of string ]
   -> (Lws.Handler.t @ local -> 'a)
   -> 'a Lws.Task.t
+
+(** Similar to [spawn_in_clock_domain], but discards the [Lws.Task.t]. *)
+val spawn_in_clock_domain_unit
+  :  here:[%call_pos]
+  -> Lws.Handler.t @ local
+  -> _ t
+  -> clock_domain:[ `Port_name of string ]
+  -> (Lws.Handler.t @ local -> unit)
+  -> unit
 
 module M (I : T1) (O : T1) : sig
   type nonrec t = (Bits.t ref I.t, Bits.t ref O.t) t

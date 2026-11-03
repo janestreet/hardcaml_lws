@@ -7,7 +7,7 @@ module L = Lws_cyclesim.With_interface (Dut.I) (Dut.O)
 type sim_context = L.sim_context
 
 module Make_tests (M : sig
-    val simulation_backend : Hardcaml_verilator.Simulation_backend.t
+    val simulation_backend : Lws_cyclesim.Backend_specific_config.Simulation_backend.t
   end) =
 struct
   let run testbench =
@@ -52,13 +52,13 @@ struct
       |}]
   ;;
 
-  let%expect_test "Using the evaluator API with verilator backend" =
+  let%expect_test "Using the evaluator API" =
     let module L = Lws_cyclesim.With_interface (Dut.I) (Dut.O) in
     let lws =
       L.create
         ~backend_specific_config:
           { Lws_cyclesim.Backend_specific_config.default with
-            simulation_backend = Verilator No_cache
+            simulation_backend = M.simulation_backend
           }
         Dut.create
     in
@@ -99,9 +99,23 @@ struct
 end
 
 module%test With_hardcaml_cyclesim = Make_tests (struct
-    let simulation_backend = Hardcaml_verilator.Simulation_backend.Hardcaml
+    let simulation_backend =
+      Lws_cyclesim.Backend_specific_config.Simulation_backend.Hardcaml
+    ;;
+  end)
+
+module%test With_hardcaml_of_verilog = Make_tests (struct
+    let simulation_backend =
+      Lws_cyclesim.Backend_specific_config.Simulation_backend.Hardcaml_of_verilog
+        { extra_verilog_files = [] }
+    ;;
   end)
 
 module%test With_hardcaml_verilator = Make_tests (struct
-    let simulation_backend = Hardcaml_verilator.Simulation_backend.Verilator No_cache
+    let simulation_backend =
+      Lws_cyclesim.Backend_specific_config.Simulation_backend.Verilator
+        { cache = No_cache
+        ; config = Lws_cyclesim.Backend_specific_config.Verilator_config.default
+        }
+    ;;
   end)

@@ -19,12 +19,12 @@ let%expect_test "waveform_trace `on starts a fresh trace, `off disables tracing"
     done)
   |> Lws_cyclesim.poll_task lws;
   (* Print the first waveform trace. *)
-  Lws_context.Waveform.expect ~show_digest:false ~wave_width:4 (Lws_cyclesim.context lws);
+  Lws_context.Waveform.expect ~show_digest:false ~wave_scale:4 (Lws_cyclesim.context lws);
   [%expect
     {|
     ┌Signals────────┐┌Waves──────────────────────────────────────────────┐
-    │clock          ││┌────┐    ┌────┐    ┌────┐    ┌────┐    ┌────┐    ┌│
-    │               ││     └────┘    └────┘    └────┘    └────┘    └────┘│
+    │clock          ││─────┐    ┌────┐    ┌────┐    ┌────┐               │
+    │               ││     └────┘    └────┘    └────┘    └────           │
     │enable         ││────────────────────────────────────────           │
     │               ││                                                   │
     │               ││──────────┬─────────┬─────────┬─────────           │
@@ -54,12 +54,12 @@ let%expect_test "waveform_trace `on starts a fresh trace, `off disables tracing"
     done)
   |> Lws_cyclesim.poll_task lws;
   (* Print the second waveform trace - should only contain cycles after `on. *)
-  Lws_context.Waveform.expect ~show_digest:false ~wave_width:4 (Lws_cyclesim.context lws);
+  Lws_context.Waveform.expect ~show_digest:false ~wave_scale:4 (Lws_cyclesim.context lws);
   [%expect
     {|
     ┌Signals────────┐┌Waves──────────────────────────────────────────────┐
-    │clock          ││┌────┐    ┌────┐    ┌────┐    ┌────┐    ┌────┐    ┌│
-    │               ││     └────┘    └────┘    └────┘    └────┘    └────┘│
+    │clock          ││─────┐    ┌────┐    ┌────┐                         │
+    │               ││     └────┘    └────┘    └────                     │
     │enable         ││──────────────────────────────                     │
     │               ││                                                   │
     │               ││──────────┬─────────┬─────────                     │

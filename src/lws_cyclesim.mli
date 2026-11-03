@@ -32,7 +32,29 @@ val waveform_trace : _ Lws_context.t t -> [ `on | `off ] -> unit
 val assertions : _ t -> Assertions.t
 
 module Backend_specific_config : sig
-  module Simulation_backend = Hardcaml_verilator.Simulation_backend
+  module Verilator_config : sig
+    type t =
+      { extra_verilog_files : string list
+      ; verilator_args : string list
+      ; clock_names : string list option
+      }
+
+    val default : t
+  end
+
+  module Simulation_backend : sig
+    type t =
+      | Hardcaml
+      | Hardcaml_of_verilog of { extra_verilog_files : string list }
+      (** [Hardcaml_of_verilog] converts the design and [extra_verilog_files] through
+          Yosys. *)
+      | Verilator of
+          { cache : Hardcaml_verilator.Cache.t
+          ; config : Verilator_config.t
+          }
+
+    val of_hardcaml_verilator : Hardcaml_verilator.Simulation_backend.t -> t
+  end
 
   type t =
     { cyclesim_config : Cyclesim.Config.t
